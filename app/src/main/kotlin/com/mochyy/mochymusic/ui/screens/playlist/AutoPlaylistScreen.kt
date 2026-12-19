@@ -541,6 +541,12 @@ fun AutoPlaylistScreen(
             }
         }
 
+        if (!isSearching && viewModel.playlist in setOf("downloaded", "downloaded_liked")) {
+            item(key = "playback_options") {
+                PlaylistPlaybackButton(current, songOf = { it }, onPlay = { playAll(it) })
+            }
+        }
+
         val trackRow: @Composable LazyItemScope.(Int, Song) -> Unit = { index, song ->
             val onCheckedChange: (Boolean) -> Unit = {
                 if (it) selection.add(song.id) else selection.remove(song.id)

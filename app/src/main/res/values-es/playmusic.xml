@@ -45,4 +45,10 @@
     <string name="playmusic_batch_title">Exportar %1$d pistas</string>
     <string name="playmusic_batch_download">Descargar en MP3</string>
     <string name="playmusic_batch_progress">%1$d de %2$d procesadas · %3$d con error</string>
+    <string name="playmusic_playback_options">Opciones de reproducción</string>
+    <string name="playmusic_playback_order">Orden de reproducción</string>
+    <string name="playmusic_order_current">Orden actual</string>
+    <string name="playmusic_order_alphabetical">Título (A–Z)</string>
+    <string name="playmusic_order_downloads">Descargas más recientes</string>
+    <string name="playmusic_uncategorized">Sin categoría</string>
 </resources>

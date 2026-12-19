@@ -40,8 +40,8 @@ extensions.configure<ApplicationExtension> {
             (Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+").matches(updateRepository) &&
                 !updateRepository.equals("realidkroo/Mochy-Music", ignoreCase = true)))
         buildConfigField("String", "PLAYMUSIC_UPDATE_REPOSITORY", "\"$updateRepository\"")
-        versionCode = 86
-        versionName = "10.3.3"
+        versionCode = 87
+        versionName = "10.3.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

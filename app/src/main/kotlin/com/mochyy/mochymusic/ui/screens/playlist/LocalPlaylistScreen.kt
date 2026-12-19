@@ -754,6 +754,9 @@ fun LocalPlaylistScreen(
                             )
                         },
                     )
+                    if (!isMixItMode && !inSelectMode) {
+                        PlaylistPlaybackButton(songs, songOf = { it.song }, onPlay = { play(it, shuffled = true) })
+                    }
                     if (mixItEnabled && !isMixItMode && !inSelectMode && songs.size >= 2) {
                         MixItActiveBanner(
                             customCount = activeCustomCount,

@@ -49,4 +49,10 @@
     <string name="playmusic_batch_title">Export %1$d tracks</string>
     <string name="playmusic_batch_download">Download as MP3</string>
     <string name="playmusic_batch_progress">%1$d of %2$d processed · %3$d failed</string>
+    <string name="playmusic_playback_options">Playback options</string>
+    <string name="playmusic_playback_order">Playback order</string>
+    <string name="playmusic_order_current">Current order</string>
+    <string name="playmusic_order_alphabetical">Title (A–Z)</string>
+    <string name="playmusic_order_downloads">Most recent downloads</string>
+    <string name="playmusic_uncategorized">Uncategorized</string>
 </resources>

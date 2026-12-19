@@ -35,7 +35,7 @@ fun localGenreRoute(name: String) = "local_genre/${Uri.encode(name)}"
 private fun Song.tagGenres(): List<String> = song.genre.orEmpty().split(GenreSeparator).map { it.trim() }.filter { it.isNotEmpty() }
 
 // the tag wins when there is one, otherwise each of its artists' genres
-private fun Song.genres(artistGenres: Map<String, String>): List<String> =
+internal fun Song.genres(artistGenres: Map<String, String>): List<String> =
     tagGenres().ifEmpty { artists.mapNotNull { artistGenres[ArtistGenres.keyOf(it.name)] }.distinct() }
 
 // one genre per name whatever its letter case, spelled the way it was first seen, a to z
@@ -50,7 +50,7 @@ private fun groupByGenre(songs: List<Song>, artistGenres: Map<String, String>): 
 }
 
 // the artists behind untagged songs that nobody has asked itunes about yet, the ones with the most songs first
-private fun unknownArtists(songs: List<Song>, artistGenres: Map<String, String>): List<String> =
+internal fun unknownArtists(songs: List<Song>, artistGenres: Map<String, String>): List<String> =
     songs.asSequence()
         .filter { it.tagGenres().isEmpty() }
         .flatMap { it.artists.asSequence().map { artist -> artist.name } }
