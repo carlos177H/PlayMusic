@@ -66,6 +66,7 @@ fun SelectionSongMenu(
     onDismiss: () -> Unit,
     clearAction: () -> Unit,
     songPosition: List<PlaylistSongMap>? = emptyList(),
+    onExportMp3: ((List<Pair<String, String>>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -183,6 +184,15 @@ fun SelectionSongMenu(
             bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
         ),
     ) {
+        if (onExportMp3 != null) {
+            item {
+                val tracks = songSelection.map { it.id to it.song.title }
+                Mp3BatchMenuButton(tracks) {
+                    onDismiss()
+                    onExportMp3(tracks)
+                }
+            }
+        }
         item {
             NewActionGrid(
                 actions = listOfNotNull(

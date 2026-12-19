@@ -79,16 +79,21 @@ internal object MediaFileDownloads {
         "mp4" -> "video/mp4"
         "m4a" -> "audio/mp4"
         "aac" -> "audio/aac"
-        "webm" -> "audio/webm"
+        "webm" -> if (file.nameWithoutExtension.endsWith(".video")) "video/webm" else "audio/webm"
         "ogg" -> "audio/ogg"
         "flac" -> "audio/flac"
         "mp3" -> "audio/mpeg"
         else -> "application/octet-stream"
     }
 
-    suspend fun videoQualities(id: String): List<Int> =
-        CatalogBackend.resolveVideoStreams(id).getOrThrow().formats
-            .filter { it.isSupportedVideo() }.map { it.height }.distinct().sortedDescending()
+    suspend fun videoOptions(id: String): Map<VideoFileFormat, List<Int>> {
+        val streams = CatalogBackend.resolveVideoStreams(id).getOrThrow()
+        return VideoFileFormat.entries.mapNotNull { container ->
+            val heights = streams.formats.filter { it.isSupportedVideo(container) }
+                .map { it.height }.distinct().sortedDescending()
+            if (heights.isEmpty()) null else container to heights
+        }.toMap()
+    }
 
     suspend fun audio(
         context: Context, id: String, title: String, quality: String, mp3Bitrate: Int? = null,
@@ -151,15 +156,15 @@ internal object MediaFileDownloads {
     }
 
     suspend fun video(
-        context: Context, id: String, title: String, height: Int,
+        context: Context, id: String, title: String, height: Int, container: VideoFileFormat,
         onProgress: (MediaFileProgress) -> Unit,
     ): File {
         onProgress(MediaFileProgress(MediaFilePhase.Preparing))
         val streams = CatalogBackend.resolveVideoStreams(id).getOrThrow()
-        val format = streams.formats.filter { it.height == height && it.isSupportedVideo() }
+        val format = streams.formats.filter { it.height == height && it.isSupportedVideo(container) }
             .maxByOrNull { it.bitrate } ?: throw IOException("Video quality is no longer available")
-        return writeFile(context, title, "mp4") { output ->
-            val picture = File.createTempFile("video-", ".mp4", context.cacheDir)
+        return writeFile(context, title, container.extension, video = true) { output ->
+            val picture = File.createTempFile("video-", ".${container.extension}", context.cacheDir)
             try {
                 copyStream(format.url, streams.headers, picture, MediaFilePhase.DownloadingVideo, onProgress)
                 val hasAudio = MediaExtractor().useSource(picture) { extractor -> extractor.track("audio/") >= 0 }
@@ -167,18 +172,20 @@ internal object MediaFileDownloads {
                     onProgress(MediaFileProgress(MediaFilePhase.Saving))
                     picture.copyTo(output, overwrite = true)
                 } else {
-                    val sound = File.createTempFile("audio-", ".m4a", context.cacheDir)
+                    val sound = File.createTempFile("audio-", ".media", context.cacheDir)
                     try {
-                        val paired = streams.audioFormat?.takeIf { it.mimeType.startsWith("audio/mp4") }
+                        val paired = streams.audioFormat?.takeIf { it.mimeType.startsWith(container.audioMime) }
                         if (paired != null) {
                             copyStream(paired.url, streams.headers, sound, MediaFilePhase.DownloadingAudio, onProgress)
                         } else {
-                            val audio = CatalogBackend.resolveAudioStream(id, quality = "HIGH", preferMp4 = true).getOrThrow()
-                            require(audio.mimeType.startsWith("audio/mp4")) { "Compatible audio track unavailable" }
+                            val audio = CatalogBackend.resolveAudioStream(
+                                id, quality = "HIGH", preferMp4 = container == VideoFileFormat.MP4,
+                            ).getOrThrow()
+                            require(audio.mimeType.startsWith(container.audioMime)) { "Compatible audio track unavailable" }
                             copyStream(audio.streamUrl, audio.headers, sound, MediaFilePhase.DownloadingAudio, onProgress)
                         }
                         onProgress(MediaFileProgress(MediaFilePhase.Combining))
-                        mux(picture, sound, output)
+                        mux(picture, sound, output, container.muxerFormat)
                     } finally {
                         sound.delete()
                     }
@@ -189,7 +196,7 @@ internal object MediaFileDownloads {
         }
     }
 
-    private suspend fun writeFile(context: Context, title: String, extension: String, write: suspend (File) -> Unit): File =
+    private suspend fun writeFile(context: Context, title: String, extension: String, video: Boolean = false, write: suspend (File) -> Unit): File =
         withContext(Dispatchers.IO) {
             val folder = directory(context)
             if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot create download folder")
@@ -199,8 +206,9 @@ internal object MediaFileDownloads {
                 write(temp)
                 ensureActive()
                 synchronized(this@MediaFileDownloads) {
+                    val suffix = if (video && extension == "webm") ".video.webm" else ".$extension"
                     val target = generateSequence(1) { it + 1 }
-                        .map { if (it == 1) folder.resolve("$stem.$extension") else folder.resolve("$stem ($it).$extension") }
+                        .map { if (it == 1) folder.resolve("$stem$suffix") else folder.resolve("$stem ($it)$suffix") }
                         .first { !it.exists() }
                     if (!temp.renameTo(target)) throw IOException("Could not save download")
                     target
@@ -255,8 +263,11 @@ internal object MediaFileDownloads {
     private fun percentComplete(done: Long, total: Long): Int =
         (done.toDouble() / total * 100).toInt().coerceIn(0, 100)
 
-    private fun BackendVideoFormat.isSupportedVideo() =
-        !isAudioOnly && height > 0 && mimeType.startsWith("video/mp4")
+    private fun BackendVideoFormat.isSupportedVideo(container: VideoFileFormat): Boolean {
+        if (isAudioOnly || height <= 0 || !mimeType.startsWith("video/${container.extension}")) return false
+        return container == VideoFileFormat.MP4 ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ("vp8" in mimeType || "vp9" in mimeType || "vp09" in mimeType))
+    }
 
     private inline fun <T> MediaExtractor.useSource(file: File, block: (MediaExtractor) -> T): T =
         try {
@@ -270,7 +281,7 @@ internal object MediaFileDownloads {
         getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith(type) == true
     } ?: -1
 
-    private suspend fun mux(picture: File, sound: File, output: File) {
+    private suspend fun mux(picture: File, sound: File, output: File, muxerFormat: Int) {
         MediaExtractor().useSource(picture) { video ->
             MediaExtractor().useSource(sound) { audio ->
                 val videoTrack = video.track("video/")
@@ -278,7 +289,7 @@ internal object MediaFileDownloads {
                 require(videoTrack >= 0 && audioTrack >= 0) { "Required media tracks unavailable" }
                 video.selectTrack(videoTrack)
                 audio.selectTrack(audioTrack)
-                val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                val muxer = MediaMuxer(output.path, muxerFormat)
                 try {
                     val outVideo = muxer.addTrack(video.getTrackFormat(videoTrack))
                     val outAudio = muxer.addTrack(audio.getTrackFormat(audioTrack))
@@ -304,4 +315,9 @@ internal object MediaFileDownloads {
             }
         }
     }
+}
+
+internal enum class VideoFileFormat(val extension: String, val audioMime: String, val muxerFormat: Int) {
+    MP4("mp4", "audio/mp4", MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4),
+    WEBM("webm", "audio/webm", MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM),
 }

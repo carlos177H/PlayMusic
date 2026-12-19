@@ -6,9 +6,15 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -40,6 +46,7 @@ import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.playback.MediaFileDownloads
 import com.mochyy.mochymusic.playback.MediaFilePhase
+import com.mochyy.mochymusic.playback.VideoFileFormat
 import com.mochyy.mochymusic.playback.MediaFileProgress
 import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
@@ -52,12 +59,27 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 internal const val MediaDownloadsRoute = "playmusic_download_files"
-internal const val MediaDownloadsRoutePattern = "$MediaDownloadsRoute?track={track}&title={title}&video={video}"
+internal const val MediaDownloadsRoutePattern = "$MediaDownloadsRoute?track={track}&title={title}&video={video}&batch={batch}"
 
-private data class DownloadCandidate(val id: String, val title: String)
+internal data class DownloadCandidate(val id: String, val title: String)
 
 internal fun mediaFileDownloadRoute(id: String, title: String, video: Boolean): String =
     "$MediaDownloadsRoute?track=${Uri.encode(id)}&title=${Uri.encode(title)}&video=$video"
+
+internal const val MediaExportBatchKey = "playmusic_export_batch"
+
+internal fun mediaExportBatch(tracks: List<Pair<String, String>>): List<DownloadCandidate> =
+    tracks.mapNotNull { (id, title) -> youtubeIdOrNull(id)?.let { DownloadCandidate(it, title) } }
+        .distinctBy { it.id }
+
+internal fun NavController.openMediaExportBatch(tracks: List<Pair<String, String>>) {
+    val candidates = mediaExportBatch(tracks)
+    if (candidates.isEmpty()) return
+    currentBackStackEntry?.savedStateHandle?.set(
+        MediaExportBatchKey, ArrayList(candidates.flatMap { listOf(it.id, it.title) }),
+    )
+    navigate("$MediaDownloadsRoute?batch=true")
+}
 
 private enum class SoundQuality(val nameRes: Int, val bitrate: Int) {
     LOW(R.string.playmusic_quality_low, 96),
@@ -71,6 +93,7 @@ internal fun MediaDownloadsScreen(
     initialTrack: String?,
     initialTitle: String?,
     initialVideo: Boolean,
+    batch: List<DownloadCandidate> = emptyList(),
 ) {
     val context = LocalContext.current
     val player = LocalPlayerConnection.current
@@ -84,13 +107,15 @@ internal fun MediaDownloadsScreen(
     var selected by remember { mutableStateOf(initial) }
     var audioQuality by remember { mutableStateOf(SoundQuality.HIGH) }
     var mp3 by remember { mutableStateOf(true) }
-    var videoQualities by remember { mutableStateOf(emptyList<Int>()) }
+    var videoOptions by remember { mutableStateOf(emptyMap<VideoFileFormat, List<Int>>()) }
+    var videoFormat by remember { mutableStateOf(VideoFileFormat.MP4) }
     var videoHeight by remember { mutableStateOf<Int?>(null) }
     var files by remember { mutableStateOf(emptyList<File>()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
     val progressFlow = remember { MutableStateFlow<MediaFileProgress?>(null) }
     val progress by progressFlow.collectAsState()
+    var batchSummary by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     var exportingName by rememberSaveable { mutableStateOf<String?>(null) }
 
     suspend fun refreshFiles() {
@@ -119,11 +144,13 @@ internal fun MediaDownloadsScreen(
     }
     fun chooseVideo(candidate: DownloadCandidate) {
         video = true
+        if (videoOptions.isNotEmpty()) return
         videoHeight = null
-        videoQualities = emptyList()
+        videoOptions = emptyMap()
         start(R.string.playmusic_download_no_video) {
-            videoQualities = MediaFileDownloads.videoQualities(candidate.id)
-            videoHeight = videoQualities.firstOrNull()
+            videoOptions = MediaFileDownloads.videoOptions(candidate.id)
+            videoFormat = videoOptions.keys.firstOrNull() ?: VideoFileFormat.MP4
+            videoHeight = videoOptions[videoFormat]?.firstOrNull()
             if (videoHeight == null) message = R.string.playmusic_download_no_video
         }
     }
@@ -153,97 +180,154 @@ internal fun MediaDownloadsScreen(
 
     SubSettingsScaffold(title = stringResource(R.string.playmusic_download_files), onBack = { navController.navigateUp() }) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text(stringResource(R.string.playmusic_download_query)) },
-                singleLine = true,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(enabled = !busy && query.isNotBlank(), onClick = {
-                    val input = query.trim()
-                    selected = null
-                    candidates = emptyList()
-                    start(R.string.playmusic_download_search_error) {
-                        val id = youtubeVideoId(input)
-                        candidates = if (id != null) {
-                            val info = CatalogBackend.getMediaInfo(id).getOrThrow()
-                            listOf(DownloadCandidate(id, info.title ?: id))
-                        } else {
-                            require(!input.contains("://"))
-                            CatalogBackend.searchSummary(input).getOrThrow().summaries.flatMap { it.items }
-                                .filterIsInstance<SongItem>().distinctBy { it.id }.take(12)
-                                .map { DownloadCandidate(it.id, it.title) }
+            if (batch.isEmpty()) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.playmusic_download_query)) },
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(enabled = !busy && query.isNotBlank(), onClick = {
+                        val input = query.trim()
+                        selected = null
+                        candidates = emptyList()
+                        videoOptions = emptyMap()
+                        videoHeight = null
+                        start(R.string.playmusic_download_search_error) {
+                            val id = youtubeVideoId(input)
+                            candidates = if (id != null) {
+                                val info = CatalogBackend.getMediaInfo(id).getOrThrow()
+                                listOf(DownloadCandidate(id, info.title ?: id))
+                            } else {
+                                require(!input.contains("://"))
+                                CatalogBackend.searchSummary(input).getOrThrow().summaries.flatMap { it.items }
+                                    .filterIsInstance<SongItem>().distinctBy { it.id }.take(12)
+                                    .map { DownloadCandidate(it.id, it.title) }
+                            }
+                            if (candidates.isEmpty()) message = R.string.playmusic_download_no_results
                         }
-                        if (candidates.isEmpty()) message = R.string.playmusic_download_no_results
+                }) { Text(stringResource(R.string.search)) }
+                candidates.forEach { candidate ->
+                    TextButton(enabled = !busy, onClick = {
+                        selected = candidate
+                        videoOptions = emptyMap()
+                        videoHeight = null
+                        message = null
+                        video = false
+                    }) { Text(candidate.title, fontWeight = if (candidate == selected) FontWeight.Bold else FontWeight.Normal) }
+                }
+            }
+            if (batch.isNotEmpty()) {
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.playmusic_batch_title, batch.size), style = MaterialTheme.typography.titleLarge)
+                        AudioQualityOptions(audioQuality, true, !busy) { audioQuality = it }
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                            onClick = {
+                                batchSummary = Triple(0, batch.size, 0)
+                                start(R.string.playmusic_download_error) {
+                                    var failed = 0
+                                    batch.forEachIndexed { index, track ->
+                                        val success = try {
+                                            progressFlow.value = MediaFileProgress(MediaFilePhase.Preparing)
+                                            val file = MediaFileDownloads.audio(
+                                                context, track.id, track.title, audioQuality.name,
+                                                mp3Bitrate = audioQuality.bitrate,
+                                                onProgress = { progressFlow.value = it },
+                                            )
+                                            progressFlow.value = MediaFileProgress(MediaFilePhase.Saving)
+                                            MediaFileDownloads.publishToDevice(context, file)
+                                            true
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            false
+                                        }
+                                        if (!success) failed++
+                                        batchSummary = Triple(index + 1, batch.size, failed)
+                                    }
+                                    refreshFiles()
+                                }
+                            },
+                        ) { Text(stringResource(R.string.playmusic_batch_download)) }
+                        batchSummary?.let { (processed, total, failed) ->
+                            Text(stringResource(R.string.playmusic_batch_progress, processed, total, failed))
+                        }
                     }
-            }) { Text(stringResource(R.string.search)) }
-            candidates.forEach { candidate ->
-                TextButton(enabled = !busy, onClick = {
-                    selected = candidate
-                    videoQualities = emptyList()
-                    videoHeight = null
-                    message = null
-                    video = false
-                }) { Text(candidate.title, fontWeight = if (candidate == selected) FontWeight.Bold else FontWeight.Normal) }
+                }
             }
             selected?.let { candidate ->
-                Text(candidate.title, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !video, enabled = !busy, onClick = {
-                        video = false
-                        message = null
-                    }, label = { Text(stringResource(R.string.playmusic_download_audio)) })
-                    FilterChip(selected = video, enabled = !busy, onClick = { chooseVideo(candidate) },
-                        label = { Text(stringResource(R.string.playmusic_download_video)) })
-                }
-                if (video) {
-                    videoQualities.forEach { height ->
-                        FilterChip(selected = videoHeight == height, enabled = !busy,
-                            onClick = { videoHeight = height }, label = { Text("${height}p") })
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = mp3, enabled = !busy, onClick = { mp3 = true },
-                            label = { Text(stringResource(R.string.playmusic_mp3)) })
-                        FilterChip(selected = !mp3, enabled = !busy, onClick = { mp3 = false },
-                            label = { Text(stringResource(R.string.playmusic_original_format)) })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SoundQuality.entries.forEach { quality ->
-                            FilterChip(selected = audioQuality == quality, enabled = !busy,
-                                onClick = { audioQuality = quality }, label = {
-                                    Text(if (mp3) stringResource(R.string.playmusic_mp3_bitrate, quality.bitrate) else stringResource(quality.nameRes))
-                                })
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(candidate.title, style = MaterialTheme.typography.titleLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = !video, enabled = !busy, onClick = {
+                                video = false
+                                message = null
+                            }, label = { Text(stringResource(R.string.playmusic_download_audio)) })
+                            FilterChip(selected = video, enabled = !busy, onClick = { chooseVideo(candidate) },
+                                label = { Text(stringResource(R.string.playmusic_download_video)) })
                         }
-                    }
-                }
-                Button(enabled = !busy && (!video || videoHeight != null), onClick = {
-                    start(R.string.playmusic_download_error) {
-                        val onProgress: (MediaFileProgress) -> Unit = { progressFlow.value = it }
-                        val savedFile = if (video) {
-                            MediaFileDownloads.video(context, candidate.id, candidate.title, requireNotNull(videoHeight), onProgress)
+                        if (video) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                videoOptions.keys.forEach { format ->
+                                    FilterChip(
+                                        selected = videoFormat == format,
+                                        enabled = !busy,
+                                        onClick = {
+                                            videoFormat = format
+                                            videoHeight = videoOptions[format]?.firstOrNull()
+                                        },
+                                        label = { Text(if (format == VideoFileFormat.MP4) "MP4" else "WebM") },
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                videoOptions[videoFormat].orEmpty().forEach { height ->
+                                    FilterChip(selected = videoHeight == height, enabled = !busy,
+                                        onClick = { videoHeight = height }, label = { Text("${height}p") })
+                                }
+                            }
                         } else {
-                            MediaFileDownloads.audio(
-                                context, candidate.id, candidate.title, audioQuality.name,
-                                mp3Bitrate = audioQuality.bitrate.takeIf { mp3 },
-                                onProgress = onProgress,
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = mp3, enabled = !busy, onClick = { mp3 = true },
+                                    label = { Text(stringResource(R.string.playmusic_mp3)) })
+                                FilterChip(selected = !mp3, enabled = !busy, onClick = { mp3 = false },
+                                    label = { Text(stringResource(R.string.playmusic_original_format)) })
+                            }
+                            AudioQualityOptions(audioQuality, mp3, !busy) { audioQuality = it }
                         }
-                        refreshFiles()
-                        progressFlow.value = MediaFileProgress(MediaFilePhase.Saving)
-                        message = try {
-                            if (MediaFileDownloads.publishToDevice(context, savedFile)) {
-                                if (video) R.string.playmusic_saved_to_gallery else R.string.playmusic_saved_to_music
-                            } else R.string.playmusic_download_done
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            R.string.playmusic_publish_failed
-                        }
+                        Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && (!video || videoHeight != null), onClick = {
+                            start(R.string.playmusic_download_error) {
+                                val onProgress: (MediaFileProgress) -> Unit = { progressFlow.value = it }
+                                val savedFile = if (video) {
+                                    MediaFileDownloads.video(context, candidate.id, candidate.title, requireNotNull(videoHeight), videoFormat, onProgress)
+                                } else {
+                                    MediaFileDownloads.audio(
+                                        context, candidate.id, candidate.title, audioQuality.name,
+                                        mp3Bitrate = audioQuality.bitrate.takeIf { mp3 },
+                                        onProgress = onProgress,
+                                    )
+                                }
+                                refreshFiles()
+                                progressFlow.value = MediaFileProgress(MediaFilePhase.Saving)
+                                message = try {
+                                    if (MediaFileDownloads.publishToDevice(context, savedFile)) {
+                                        if (video) R.string.playmusic_saved_to_gallery else R.string.playmusic_saved_to_music
+                                    } else R.string.playmusic_download_done
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    R.string.playmusic_publish_failed
+                                }
+                            }
+                        }) { Text(stringResource(R.string.playmusic_download_action)) }
                     }
-                }) { Text(stringResource(R.string.playmusic_download_action)) }
+                }
             }
             if (busy) {
                 val current = progress
@@ -267,7 +351,7 @@ internal fun MediaDownloadsScreen(
             files.forEach { file ->
                 Text(file.name)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (file.extension != "mp4") {
+                    if (MediaFileDownloads.mime(file).startsWith("audio/")) {
                         TextButton(enabled = player != null, onClick = {
                             val metadata = MediaMetadata(
                                 id = "LOCAL_FILE_${file.name}", title = file.nameWithoutExtension,
@@ -296,6 +380,17 @@ internal fun MediaDownloadsScreen(
                     }) { Text(stringResource(R.string.playmusic_export_file)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AudioQualityOptions(selected: SoundQuality, mp3: Boolean, enabled: Boolean, onSelect: (SoundQuality) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SoundQuality.entries.forEach { quality ->
+            FilterChip(selected = selected == quality, enabled = enabled, onClick = { onSelect(quality) }, label = {
+                Text(if (mp3) stringResource(R.string.playmusic_mp3_bitrate, quality.bitrate) else stringResource(quality.nameRes))
+            })
         }
     }
 }

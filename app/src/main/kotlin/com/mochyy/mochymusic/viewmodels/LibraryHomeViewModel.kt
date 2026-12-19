@@ -65,7 +65,12 @@ constructor(
     val pinnedItems = database.pinnedItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val songs = database.songs(SongSortType.CREATE_DATE, true)
+    private val offlineSongs = database.downloadedSongs(SongSortType.CREATE_DATE, true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val songs = combine(database.songs(SongSortType.CREATE_DATE, true), offlineSongs) { library, offline ->
+        (library + offline).distinctBy { it.id }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val artists = database.artists(ArtistSortType.CREATE_DATE, true)
@@ -158,7 +163,7 @@ constructor(
 
     // songs downloaded for offline, newest first, split into the same cards the local tab used to give them on the offline tab
     val downloaded = LibraryShelf(
-        source = database.downloadedSongs(SongSortType.CREATE_DATE, true),
+        source = offlineSongs,
         libraryPlaylists = playlists,
         database = database,
         scope = viewModelScope,

@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.screens.playlist
 
 import androidx.activity.compose.BackHandler
+import com.mochyy.mochymusic.ui.screens.settings.storage.openMediaExportBatch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -200,6 +201,7 @@ fun OnlinePlaylistScreen(
             {
                 menuState.show {
                     YouTubePlaylistMenu(
+                        onExportMp3 = { navController.openMediaExportBatch(it) },
                         playlist = currentPlaylist,
                         songs = songs,
                         coroutineScope = coroutineScope,
@@ -237,6 +239,7 @@ fun OnlinePlaylistScreen(
                 onMore = {
                     menuState.show {
                         YouTubeSelectionSongMenu(
+                            onExportMp3 = { navController.openMediaExportBatch(it) },
                             songSelection = filteredSongs.filter { it.second.id in selection }.map { it.second },
                             onDismiss = menuState::dismiss,
                             clearAction = onExitSelectionMode

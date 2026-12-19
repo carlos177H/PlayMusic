@@ -98,7 +98,7 @@ fun LibraryHomeScreen(
     // only the open tab's shelf is collected; null while it is first read
     val shelfData = tab.shelf?.let { collectShelfTabData(viewModel, it) }
     // the offline tab is two shelves, the downloads above the cache
-    val downloadedData = if (tab == LibraryTab.Offline) collectShelfTabData(viewModel, LibraryShelfKind.Downloaded) else null
+    val downloadedData = if (tab == LibraryTab.Offline || tab == LibraryTab.All) collectShelfTabData(viewModel, LibraryShelfKind.Downloaded) else null
     val localActions = rememberLocalImportActions(importViewModel)
 
     // read inside the Cached and History tabs' rows only, so playback changes don't recompose this screen
@@ -273,6 +273,12 @@ fun LibraryHomeScreen(
                         onUnpin = viewModel::unpin,
                         navController = navController,
                     )
+                    downloadedData?.takeIf { it.songs.isNotEmpty() }?.let { downloaded ->
+                        item(key = "all_downloaded_heading") {
+                            LibraryCapsLabel(stringResource(R.string.downloaded))
+                        }
+                        libraryShelfCards(downloaded, navController, spaceAbove = 6.dp)
+                    }
                 }
 
                 LibraryTab.Local -> {

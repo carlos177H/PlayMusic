@@ -487,6 +487,23 @@ fun PlayerActionMenu(
                     )
                 }
 
+                val exportTrack = currentMetadata
+                if (onOpenRoute != null && exportTrack != null &&
+                    com.mochyy.mochymusic.utils.youtubeIdOrNull(exportTrack.id) != null
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    MenuRow(
+                        icon = R.drawable.download,
+                        title = stringResource(R.string.playmusic_export_options),
+                        onClick = {
+                            onDismiss()
+                            onOpenRoute(com.mochyy.mochymusic.ui.screens.settings.storage.mediaFileDownloadRoute(
+                                exportTrack.id, exportTrack.title, exportTrack.isVideoSong,
+                            ))
+                        },
+                    )
+                }
+
                 if (onFullVideo != null) {
                     Spacer(modifier = Modifier.height(SectionGap))
                     MenuRow(

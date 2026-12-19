@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.ui.screens.playlist
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
+import com.mochyy.mochymusic.ui.screens.settings.storage.openMediaExportBatch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -637,6 +638,7 @@ fun LocalPlaylistScreen(
                     val selectedMaps = selection.mapNotNull { byMapId[it]?.map }
                     menuState.show {
                         SelectionSongMenu(
+                            onExportMp3 = { navController.openMediaExportBatch(it) },
                             songSelection = selectedSongs,
                             songPosition = selectedMaps,
                             onDismiss = menuState::dismiss,

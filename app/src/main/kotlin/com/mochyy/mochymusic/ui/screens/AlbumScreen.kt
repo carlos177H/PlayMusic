@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.screens
 
 import androidx.activity.compose.BackHandler
+import com.mochyy.mochymusic.ui.screens.settings.storage.openMediaExportBatch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -257,6 +258,7 @@ fun AlbumScreen(
                 onMore = {
                     menuState.show {
                         SelectionSongMenu(
+                            onExportMp3 = { navController.openMediaExportBatch(it) },
                             songSelection = selection.mapNotNull { id -> filteredSongs.find { it.id == id } },
                             onDismiss = menuState::dismiss,
                             clearAction = onExitSelectionMode,

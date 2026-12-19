@@ -41,4 +41,8 @@
     <string name="playmusic_export_file">Guardar copia</string>
     <string name="playmusic_export_file_done">Copia guardada.</string>
     <string name="playmusic_export_file_failed">No se pudo guardar una copia en esa ubicación.</string>
+    <string name="playmusic_export_options">Descargar MP3 o video</string>
+    <string name="playmusic_batch_title">Exportar %1$d pistas</string>
+    <string name="playmusic_batch_download">Descargar en MP3</string>
+    <string name="playmusic_batch_progress">%1$d de %2$d procesadas · %3$d con error</string>
 </resources>

@@ -45,4 +45,8 @@
     <string name="playmusic_export_file">Save copy</string>
     <string name="playmusic_export_file_done">Copy saved.</string>
     <string name="playmusic_export_file_failed">Couldn’t save a copy at that location.</string>
+    <string name="playmusic_export_options">Download MP3 or video</string>
+    <string name="playmusic_batch_title">Export %1$d tracks</string>
+    <string name="playmusic_batch_download">Download as MP3</string>
+    <string name="playmusic_batch_progress">%1$d of %2$d processed · %3$d failed</string>
 </resources>

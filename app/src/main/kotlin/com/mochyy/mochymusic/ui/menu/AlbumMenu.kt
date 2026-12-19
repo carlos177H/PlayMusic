@@ -8,6 +8,7 @@ import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
+import com.mochyy.mochymusic.ui.screens.settings.storage.openMediaExportBatch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -302,6 +303,12 @@ fun AlbumMenu(
             bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
         ),
     ) {
+        item {
+            Mp3BatchMenuButton(songs.map { it.id to it.song.title }) {
+                onDismiss()
+                navController.openMediaExportBatch(songs.map { it.id to it.song.title })
+            }
+        }
         item {
             NewActionGrid(
                 actions = listOfNotNull(

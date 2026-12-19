@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import com.mochyy.mochymusic.ui.screens.settings.storage.openMediaExportBatch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -168,6 +169,12 @@ fun LocalPlaylistMenu(
 
         Spacer(Modifier.height(10.dp))
 
+        if (navController != null) {
+            Mp3BatchMenuButton(songs.map { it.song.id to it.song.song.title }) {
+                onDismiss()
+                navController.openMediaExportBatch(songs.map { it.song.id to it.song.song.title })
+            }
+        }
         AutoDownloadRow(playlist.id)
 
         Spacer(Modifier.height(10.dp))

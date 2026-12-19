@@ -57,6 +57,7 @@ fun YouTubeSelectionSongMenu(
     songSelection: List<SongItem>,
     onDismiss: () -> Unit,
     clearAction: () -> Unit,
+    onExportMp3: ((List<Pair<String, String>>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -207,6 +208,15 @@ fun YouTubeSelectionSongMenu(
             bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
         ),
     ) {
+        if (onExportMp3 != null) {
+            item {
+                val tracks = songSelection.map { it.id to it.title }
+                Mp3BatchMenuButton(tracks) {
+                    onDismiss()
+                    onExportMp3(tracks)
+                }
+            }
+        }
         item {
             // Playing the picked songs and saving them to a playlist are why people select songs.
             SheetActionCardRow(modifier = Modifier.padding(bottom = 10.dp)) {

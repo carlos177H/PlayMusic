@@ -780,6 +780,7 @@ fun NavGraphBuilder.navigationBuilder(
             navArgument("track") { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument("title") { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument("video") { type = NavType.BoolType; defaultValue = false },
+            navArgument("batch") { type = NavType.BoolType; defaultValue = false },
         ),
     ) { entry ->
         com.mochyy.mochymusic.ui.screens.settings.storage.MediaDownloadsScreen(
@@ -787,6 +788,13 @@ fun NavGraphBuilder.navigationBuilder(
             initialTrack = entry.arguments?.getString("track"),
             initialTitle = entry.arguments?.getString("title"),
             initialVideo = entry.arguments?.getBoolean("video") == true,
+            batch = if (entry.arguments?.getBoolean("batch") == true) {
+                navController.previousBackStackEntry?.savedStateHandle
+                    ?.get<ArrayList<String>>(com.mochyy.mochymusic.ui.screens.settings.storage.MediaExportBatchKey)
+                    .orEmpty().chunked(2).filter { it.size == 2 }.map { (id, title) ->
+                        com.mochyy.mochymusic.ui.screens.settings.storage.DownloadCandidate(id, title)
+                    }
+            } else emptyList(),
         )
     }
     settingsGridComposable(com.mochyy.mochymusic.ui.screens.settings.storage.StorageRoute) {

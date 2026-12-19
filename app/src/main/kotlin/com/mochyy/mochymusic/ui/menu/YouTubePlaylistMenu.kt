@@ -154,6 +154,7 @@ fun YouTubePlaylistMenu(
     selectAction: () -> Unit = {},
     canSelect: Boolean = false,
     onImportedPlaylist: (String) -> Unit = {},
+    onExportMp3: ((List<Pair<String, String>>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -357,6 +358,15 @@ fun YouTubePlaylistMenu(
             bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
         ),
     ) {
+        if (onExportMp3 != null) {
+            item {
+                val tracks = songs.map { it.id to it.title }
+                Mp3BatchMenuButton(tracks) {
+                    onDismiss()
+                    onExportMp3(tracks)
+                }
+            }
+        }
         item {
             NewActionGrid(
                 actions = buildList {
