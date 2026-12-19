@@ -1,0 +1,6 @@
+PlayMusic incorporates Mochy Music, the GPL-3.0 Android player created by realidkroo.
+Original project: https://github.com/realidkroo/Mochy-Music
+See LICENSE and the README for licensing and upstream credits.
+
+MP3 encoding uses jump3r, a Java port of LAME licensed under LGPL-2.1-or-later.
+https://central.sonatype.com/artifact/de.sciss/jump3r/1.0.5

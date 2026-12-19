@@ -347,6 +347,9 @@ fun SongMenu(
         item {
             Material3MenuGroup(
                 items = listOfNotNull(
+                    if (!song.song.isLocal) downloadFileMenuItem(
+                        song.song.id, song.song.title, song.song.isVideo, navController, onDismiss,
+                    ) else null,
                     Material3MenuItemData(
                         title = { Text(text = stringResource(R.string.add_to_an_playlist)) },
                         icon = {

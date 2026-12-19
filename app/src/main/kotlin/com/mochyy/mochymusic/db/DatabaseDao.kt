@@ -1453,6 +1453,14 @@ interface DatabaseDao {
     @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT :limit")
     fun recentEvents(limit: Int): Flow<List<EventWithSong>>
 
+    @Query("""
+        SELECT songId FROM event
+        WHERE timestamp >= :since AND playTime >= 30000
+        GROUP BY songId HAVING COUNT(*) >= 3
+        ORDER BY COUNT(*) DESC, MAX(timestamp) DESC LIMIT 12
+    """)
+    fun smartDownloadPlayIds(since: Long): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>

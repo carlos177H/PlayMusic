@@ -88,7 +88,7 @@ private fun postNotification(context: Context, release: GithubRelease): Boolean 
 
     val summary = changelogSummaryLine(release.body).ifBlank { context.getString(R.string.update_notice_details) }
     val notification = NotificationCompat.Builder(context, ChannelId)
-        .setSmallIcon(R.drawable.mochy_notification)
+        .setSmallIcon(R.drawable.ic_playmusic_mark)
         .setContentTitle(context.getString(R.string.update_notice_available, release.version))
         .setContentText(summary)
         .setStyle(NotificationCompat.BigTextStyle().bigText(summary))

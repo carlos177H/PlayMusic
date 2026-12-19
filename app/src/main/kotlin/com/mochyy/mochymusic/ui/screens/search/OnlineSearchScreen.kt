@@ -111,6 +111,7 @@ fun OnlineSearchScreen(
     val people by peopleViewModel.people.collectAsState()
     LaunchedEffect(query) { peopleViewModel.query.value = query }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val smartDownloads = com.mochyy.mochymusic.LocalDownloadUtil.current
     val recentSearches by remember { RecentSearches.items(context) }.collectAsState()
 
     val lazyListState = rememberLazyListState()
@@ -148,9 +149,16 @@ fun OnlineSearchScreen(
                 items = recentSearches.orEmpty(),
                 onOpen = { recent ->
                     when (recent.kind) {
-                        RecentSearch.Kind.Song -> playerConnection.playQueue(
-                            YouTubeQueue.radio(recent.id),
-                        )
+                        RecentSearch.Kind.Song -> {
+                            smartDownloads.recordSmartSearch(com.mochyy.mochymusic.models.MediaMetadata(
+                                id = recent.id,
+                                title = recent.title,
+                                artists = recent.byline?.let { listOf(com.mochyy.mochymusic.models.MediaMetadata.Artist(null, it)) }.orEmpty(),
+                                duration = -1,
+                                thumbnailUrl = recent.thumbnailUrl,
+                            ))
+                            playerConnection.playQueue(YouTubeQueue.radio(recent.id))
+                        }
                         RecentSearch.Kind.Album -> navController.navigate("album/${recent.id}")
                         RecentSearch.Kind.Artist -> navController.navigate("artist/${recent.id}")
                         RecentSearch.Kind.Playlist -> navController.navigate("online_playlist/${recent.id}")
@@ -351,6 +359,7 @@ fun OnlineSearchScreen(
                             RecentSearches.add(context, item)
                             when (item) {
                                 is SongItem -> {
+                                    smartDownloads.recordSmartSearch(item.toMediaMetadata())
                                     if (item.id == mediaMetadata?.id) {
                                         playerConnection.togglePlayPause()
                                     } else {

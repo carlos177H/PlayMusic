@@ -73,7 +73,6 @@ import com.mochyy.mochymusic.ui.component.rememberResourcePainter
 import com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationsRoute
-import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleSettingsGridPages
 import com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute
 import com.mochyy.mochymusic.ui.screens.settings.storage.StorageRoute
@@ -323,28 +322,6 @@ internal fun LazyListScope.settingsGridItems(
                 artwork = { DeviceIntegrationCardArtwork() },
             )
 
-            if (ModuleFeed.FeedUrl.isNotBlank()) {
-                SettingsGridCard(
-                    title = stringResource(R.string.settings_module_store),
-                    iconRes = R.drawable.puzzle,
-                    selected = selected == ModuleBrowserRoute,
-                    transformKey = if (enableExpandTransform) settingsCardTransformKey(ModuleBrowserRoute) else null,
-                    onClick = { openFromGridCard(ModuleBrowserRoute) },
-                    modifier = Modifier.fillMaxWidth(),
-                    artwork = {
-                        Image(
-                            painter = rememberResourcePainter(R.drawable.mochy_discord),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 18.dp, top = 8.dp)
-                                .fillMaxHeight(),
-                        )
-                    },
-                )
-            }
-
             ModuleSettingsGridPages(
                 open = openFromGridCard,
                 selected = selected,
@@ -527,28 +504,6 @@ internal fun SettingsGridContent(
                 modifier = Modifier.fillMaxWidth(),
                 artwork = { DeviceIntegrationCardArtwork() },
             )
-
-            if (ModuleFeed.FeedUrl.isNotBlank()) {
-                SettingsGridCard(
-                    title = stringResource(R.string.settings_module_store),
-                    iconRes = R.drawable.puzzle,
-                    selected = selected == ModuleBrowserRoute,
-                    transformKey = if (enableExpandTransform) settingsCardTransformKey(ModuleBrowserRoute) else null,
-                    onClick = { openFromGridCard(ModuleBrowserRoute) },
-                    modifier = Modifier.fillMaxWidth(),
-                    artwork = {
-                        Image(
-                            painter = rememberResourcePainter(R.drawable.mochy_discord),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 18.dp, top = 8.dp)
-                                .fillMaxHeight(),
-                        )
-                    },
-                )
-            }
 
             ModuleSettingsGridPages(
                 open = openFromGridCard,

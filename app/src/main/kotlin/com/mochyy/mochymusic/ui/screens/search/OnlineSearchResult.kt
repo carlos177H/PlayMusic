@@ -267,11 +267,13 @@ fun OnlineSearchResult(
     }
 
     val recentContext = androidx.compose.ui.platform.LocalContext.current
+    val smartDownloads = com.mochyy.mochymusic.LocalDownloadUtil.current
     val onItemClick: (CatalogItem) -> Unit = { item ->
         // kept for the search page's recent searches
         RecentSearches.add(recentContext, item)
         when (item) {
             is SongItem -> {
+                smartDownloads.recordSmartSearch(item.toMediaMetadata())
                 if (item.id == mediaMetadata?.id) {
                     playerConnection.player.togglePlayPause()
                 } else {

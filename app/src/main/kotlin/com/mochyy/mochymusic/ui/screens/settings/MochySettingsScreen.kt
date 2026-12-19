@@ -3,7 +3,6 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
-import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -371,14 +370,10 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                         item(key = "list_header") {
                             Column(modifier = contentItemModifier.fillMaxWidth()) {
                                 RecommendedCard(recommendations = recommendations, open = open)
-
-                                if (ModuleFeed.FeedUrl.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    ModuleStoreCard(
-                                        onClick = { open(ModuleBrowserRoute) },
-                                        modifier = Modifier.padding(horizontal = 20.dp),
-                                    )
-                                }
+                                Text(
+                                    stringResource(R.string.playmusic_upstream_credit),
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                                )
 
                                 Spacer(modifier = Modifier.height(18.dp))
 

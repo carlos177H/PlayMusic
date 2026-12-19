@@ -23,8 +23,10 @@ const val ThreadsUrl = "https://www.threads.net/@furfurrfoxx"
 // dev spaces hides the discord row while this is blank
 const val DiscordUrl = "https://discord.gg/NTmqVphbRY"
 
-private const val ReleasesApi =
-    "https://api.github.com/repos/$GithubOwner/$GithubRepo/releases?per_page=20"
+internal val playMusicUpdateRepository = BuildConfig.PLAYMUSIC_UPDATE_REPOSITORY
+
+private val releasesApi =
+    "https://api.github.com/repos/$playMusicUpdateRepository/releases?per_page=20"
 
 data class GithubRelease(
     val title: String,
@@ -101,6 +103,7 @@ private val updateScope = kotlinx.coroutines.CoroutineScope(
 
 /** Every published release, asked for once and shared for [CacheTtlMillis] unless [force]d. */
 private suspend fun getReleases(force: Boolean): Result<List<ParsedRelease>> {
+    if (playMusicUpdateRepository.isBlank()) return Result.success(emptyList())
     val deferred = synchronized(cacheLock) {
         if (!force) {
             val cached = cachedResult
@@ -146,7 +149,7 @@ suspend fun getPreviousRelease(channel: UpdateChannel, force: Boolean = false): 
 
 private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL(ReleasesApi).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(releasesApi).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -223,7 +226,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
                             tag = tag,
                             version = displayVersion,
                             body = release.optString("body").orEmpty(),
-                            htmlUrl = release.optString("html_url").orEmpty().ifBlank { "$GithubRepoUrl/releases" },
+                            htmlUrl = release.optString("html_url").orEmpty().ifBlank { "https://github.com/$playMusicUpdateRepository/releases" },
                             apkUrl = apkUrl,
                             apkName = apkName,
                             apkSizeBytes = apkSize,

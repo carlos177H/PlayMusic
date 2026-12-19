@@ -16,10 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,18 +32,15 @@ import com.mochyy.mochymusic.constants.HapticFocusKey
 import com.mochyy.mochymusic.constants.HapticSensitivity
 import com.mochyy.mochymusic.constants.MusicHapticsEnabledKey
 import com.mochyy.mochymusic.constants.MusicHapticsSensitivityKey
-import com.mochyy.mochymusic.constants.SetupCompletedKey
 import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.screens.recap.showRewarpStory
-import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.constants.SimulateForkKey
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,8 +81,6 @@ fun ExperimentalSettingsScreen(navController: NavController) {
     )
     val unlockLandscapeTitle = stringResource(R.string.experimental_unlock_landscape)
 
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val sheetState = LocalBottomSheetPageState.current
 
     SubSettingsScaffold(
@@ -332,23 +325,6 @@ fun ExperimentalSettingsScreen(navController: NavController) {
                             icon = painterResource(R.drawable.info),
                             iconShape = com.mochyy.mochymusic.ui.theme.CircleShape,
                             onClick = { navController.navigate("playback_diagnostics") }
-                        )
-                    )
-                    add(
-                        SettingsItem(
-                            title = { Text(stringResource(R.string.experimental_repeat_setup_title)) },
-                            highlightKey = "Repeat initial setup",
-                            icon = painterResource(R.drawable.restore),
-                            iconShape = com.mochyy.mochymusic.ui.theme.CircleShape,
-                            onClick = {
-                                coroutineScope.launch {
-                                    context.dataStore.updateData { prefs ->
-                                        prefs.toMutablePreferences().apply {
-                                            set(SetupCompletedKey, false)
-                                        }
-                                    }
-                                }
-                            }
                         )
                     )
                 }

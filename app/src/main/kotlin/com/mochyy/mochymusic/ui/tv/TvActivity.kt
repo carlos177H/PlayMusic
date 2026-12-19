@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -158,15 +159,13 @@ class TvActivity : ComponentActivity() {
 }
 
 private sealed interface TvStage {
-    data object Hello : TvStage
-    data object Welcome : TvStage
     data class Pair(val firstRun: Boolean) : TvStage
     data class Name(val firstRun: Boolean) : TvStage
     data object Picker : TvStage
     data class Main(val profile: TvProfile) : TvStage
 }
 
-// which screen the tv is on before the app itself: hii, the first-run welcome, the profile picker
+// Open the active profile or show the controls needed to choose one.
 @Composable
 private fun TvRoot(
     player: PlayerConnection?,
@@ -178,20 +177,19 @@ private fun TvRoot(
     onProfileClosed: () -> Unit,
 ) {
     val context = LocalContext.current
-    var stage by remember { mutableStateOf<TvStage>(TvStage.Hello) }
+    val initialProfile = remember { TvProfiles.active().takeIf { skipPicker } }
+    var stage by remember {
+        mutableStateOf<TvStage>(
+            if (TvProfiles.profiles.value.isEmpty()) TvStage.Pair(firstRun = true) else TvStage.Picker
+        )
+    }
 
     fun open(profile: TvProfile) {
         if (onProfileOpen(profile)) stage = TvStage.Main(profile)
     }
 
-    fun afterHello() {
-        val profiles = TvProfiles.profiles.value
-        val active = TvProfiles.active()
-        stage = when {
-            profiles.isEmpty() -> TvStage.Welcome
-            skipPicker && active != null -> TvStage.Main(active).also { onProfileOpen(active) }
-            else -> TvStage.Picker
-        }
+    LaunchedEffect(initialProfile) {
+        initialProfile?.let(::open)
     }
 
     AnimatedContent(
@@ -201,8 +199,6 @@ private fun TvRoot(
         label = "tvStage",
     ) { shown ->
         when (shown) {
-            TvStage.Hello -> TvHello(onDone = ::afterHello)
-            TvStage.Welcome -> TvWelcome(onNext = { stage = TvStage.Pair(firstRun = true) })
             is TvStage.Pair -> {
                 BackHandler(enabled = !shown.firstRun) { stage = TvStage.Picker }
                 TvPairWelcome(

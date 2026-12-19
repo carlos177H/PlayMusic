@@ -13,7 +13,6 @@ import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeSyncRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.IntegrationsRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute
 import com.mochyy.mochymusic.ui.screens.settings.integrations.scrobbleServiceRoute
-import com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute
 
 internal data class SettingsEntry(
     val title: String,
@@ -45,7 +44,6 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("integrations", IntegrationsRoute, R.string.integrations, R.drawable.integration),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
-    SettingsCategoryDef("module_store", ModuleBrowserRoute, R.string.settings_module_store, R.drawable.puzzle),
 )
 
 internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
@@ -273,6 +271,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Storage", "Storage", "storage_settings", "space disk size cache downloads clear free junk delete"),
     SettingsEntry("Music cache limit", "Storage", "storage_settings", "cache size limit space song stream"),
     SettingsEntry("Manage downloads", "Storage", "storage_settings", "downloads delete remove biggest offline space"),
+    SettingsEntry("Download music and videos", "Storage", "playmusic_download_files", "descargar música video audio mp3 m4a mp4 archivo", R.string.playmusic_download_files),
+    SettingsEntry("Import OpenTune playlists", "Storage", "storage_settings", "importar opentune listas backup respaldo", R.string.playmusic_opentune_import),
     SettingsEntry("Remove all downloads", "Storage", "storage_settings", "delete clear downloads offline space"),
 
     // Security & privacy
@@ -291,7 +291,6 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Music haptics", "Experimental", "experimental_settings", "vibration haptic"),
     SettingsEntry("Cipher", "Experimental", "experimental_settings", "player script signature refresh"),
     SettingsEntry("Playback diagnostics", "Experimental", "experimental_settings", "logs potoken stream client debug"),
-    SettingsEntry("Repeat initial setup", "Experimental", "experimental_settings", "onboarding wizard setup"),
     SettingsEntry("Show where songs play from", "Experimental", "experimental_settings", "source banner toast apple music monochrome youtube"),
     SettingsEntry("Force playback", "Experimental", "experimental_settings", "fallback skip error stream failed youtube"),
 )

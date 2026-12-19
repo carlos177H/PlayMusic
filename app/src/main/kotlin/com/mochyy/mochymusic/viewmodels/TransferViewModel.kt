@@ -10,6 +10,9 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.importer.transfer.OpenTunePlaylistImporter
 import com.mochyy.mochymusic.importer.transfer.TransferExportStatus
 import com.mochyy.mochymusic.importer.transfer.TransferExporter
 import com.mochyy.mochymusic.importer.transfer.TransferImporter
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.time.LocalDate
 import javax.inject.Inject
@@ -51,6 +55,7 @@ class TransferViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val exporter: TransferExporter,
     private val importer: TransferImporter,
+    private val database: MusicDatabase,
 ) : ViewModel() {
     val export: StateFlow<TransferStep> = exporter.status
         .map { it.asStep() }
@@ -58,6 +63,32 @@ class TransferViewModel @Inject constructor(
 
     private val _import = MutableStateFlow<TransferStep>(TransferStep.Idle)
     val import: StateFlow<TransferStep> = _import.asStateFlow()
+
+    private val _openTuneImport = MutableStateFlow<TransferStep>(TransferStep.Idle)
+    val openTuneImport = _openTuneImport.asStateFlow()
+    private val _openTuneSummary = MutableStateFlow<String?>(null)
+    val openTuneSummary = _openTuneSummary.asStateFlow()
+
+    fun importOpenTunePlaylists(source: Uri) {
+        if (_openTuneImport.value is TransferStep.Working || _import.value is TransferStep.Working) return
+        _openTuneImport.value = TransferStep.Working(null)
+        _openTuneSummary.value = null
+        viewModelScope.launch {
+            try {
+                val result = OpenTunePlaylistImporter.importPlaylists(context, source, database)
+                _openTuneSummary.value = context.getString(
+                    R.string.playmusic_opentune_import_done, result.playlists, result.tracks, result.existing, result.skipped,
+                )
+                _openTuneImport.value = TransferStep.Done
+            } catch (error: CancellationException) {
+                _openTuneImport.value = TransferStep.Idle
+                throw error
+            } catch (error: Exception) {
+                Timber.e(error, "OpenTune playlist import failed")
+                _openTuneImport.value = TransferStep.Failed(context.getString(R.string.playmusic_opentune_import_failed))
+            }
+        }
+    }
 
     private val _manifest = MutableStateFlow<TransferManifest?>(null)
 
@@ -81,7 +112,7 @@ class TransferViewModel @Inject constructor(
 
     /** unpacks the zip, then restarts the app so the next start swaps it in */
     fun importFrom(source: Uri) {
-        if (_import.value is TransferStep.Working) return
+        if (_import.value is TransferStep.Working || _openTuneImport.value is TransferStep.Working) return
         _import.value = TransferStep.Working(0f)
         viewModelScope.launch {
             importer.stage(source) { _import.value = TransferStep.Working(it) }

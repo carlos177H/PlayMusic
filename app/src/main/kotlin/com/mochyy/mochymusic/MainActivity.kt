@@ -209,11 +209,7 @@ import com.mochyy.mochymusic.ui.theme.MochyTheme
 import com.mochyy.mochymusic.ui.theme.extractThemeColor
 import com.mochyy.mochymusic.ui.utils.appBarScrollBehavior
 import com.mochyy.mochymusic.ui.utils.resetHeightOffset
-import com.mochyy.mochymusic.ui.utils.handOffToLaunchIntro
 import com.mochyy.mochymusic.ui.launch.LaunchGate
-import com.mochyy.mochymusic.ui.launch.LaunchIntroOverlay
-import com.mochyy.mochymusic.ui.launch.LaunchIntroState
-import com.mochyy.mochymusic.ui.launch.LocalLaunchIntro
 import com.mochyy.mochymusic.ui.launch.launchRise
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalDownloadUtil
@@ -225,7 +221,6 @@ import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.utils.reportException
 import com.valentinilk.shimmer.LocalShimmerTheme
 import dagger.hilt.android.AndroidEntryPoint
-import com.mochyy.mochymusic.ui.screens.setup.SetupWizardContainer
 import kotlinx.coroutines.Dispatchers
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.delay
@@ -242,25 +237,6 @@ private const val BackgroundZoomOnExpand = true
 @Suppress("DEPRECATION", "ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
 
 private const val SETUP_MARKER_FILE = "setup_wizard_completed"
-
-private fun hasOnboardedOnThisInstall(context: android.content.Context): Boolean {
-    if (runCatching { java.io.File(context.noBackupFilesDir, SETUP_MARKER_FILE).exists() }.getOrDefault(false)) {
-        return true
-    }
-
-    if (isUpgradedInstall(context)) {
-        markOnboardedOnThisInstall(context)
-        return true
-    }
-    return false
-}
-
-/** True when this package has been updated in place at least once, i.e. it is not a fresh install. */
-private fun isUpgradedInstall(context: android.content.Context): Boolean =
-    runCatching {
-        val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        info.lastUpdateTime > info.firstInstallTime
-    }.getOrDefault(false)
 
 // also called by the import once it has swapped the old library in, so onboarding doesn't show again
 internal fun markOnboardedOnThisInstall(context: android.content.Context) {
@@ -289,9 +265,6 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var sharedPlaylists: dagger.Lazy<com.mochyy.mochymusic.social.SharedPlaylists>
 
-    @Inject
-    lateinit var essentialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.EssentialPacks>
-
     // made only when first used, so a phone with nothing paired never builds it on the way in
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.mochyy.mochymusic.link.phone.PhoneLinkHost>
@@ -307,12 +280,8 @@ class MainActivity : ComponentActivity() {
     // the device link's notification asks for its sheet through this
     private var openDevicesRequests by mutableStateOf(0)
 
-    /** A fresh launch from the launcher plays the launch intro (ui/launch/LaunchIntro.kt). */
-    private var introRequested = false
-
     // keeps the app's animation speed following android's own animation scale while we're open
     private var systemScaleObserver: android.database.ContentObserver? = null
-    private var introPlays = false
     private var rootGlassState: GlassState? = null
 
     private val serviceConnection = object : ServiceConnection {
@@ -475,7 +444,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().handOffToLaunchIntro { introPlays }
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // a tv that opens the phone app from an old shortcut gets the big-screen one instead
         if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && isTelevision()) {
@@ -483,8 +452,7 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
-        introRequested = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
-        if (introRequested) LaunchGate.begin() else LaunchGate.skip()
+        LaunchGate.skip()
         // kept in step with the icon in use, in case it was switched some way other than customisation
         com.mochyy.mochymusic.utils.AppIcons.syncSplash(this)
         // the first start after an import says so once the intro is out of the way
@@ -626,14 +594,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // the launch intro waits for this so the whole app doesn't recompose for a new colour scheme halfway through it
-        var themeSettled by remember { mutableStateOf(false) }
-
         LaunchedEffect(playerConnection, enableDynamicTheme, selectedThemeColor) {
             val playerConnection = playerConnection
             if (!enableDynamicTheme || playerConnection == null) {
                 themeColorState.value = selectedThemeColor
-                if (!enableDynamicTheme) themeSettled = true
                 return@LaunchedEffect
             }
 
@@ -648,7 +612,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         selectedThemeColor
                     }
-                    themeSettled = true
                 }
             }
         }
@@ -702,19 +665,6 @@ class MainActivity : ComponentActivity() {
                         ACTION_LIBRARY -> NavigationTab.SEARCH
                         else -> null
                     }
-                }
-
-                // a look theme holds the splash's black until it has loaded and plays its own startup if it has one, so mochy's intro steps aside
-                val lookStartup = remember { introRequested && com.mochyy.mochymusic.ui.launch.LookStartup.armed(this@MainActivity) }
-
-                // the intro flies the splash mark into Home's logo, so it plays only when Home is first
-                val launchIntro = remember {
-                    val plays = introRequested && !lookStartup && (tabOpenedFromShortcut ?: defaultOpenTab) == NavigationTab.HOME
-                    introPlays = plays
-                    if (introRequested && !plays) LaunchGate.skip()
-                    // an anime icon's splash shows the icon itself, so the intro bounces out of it; every other launch starts from the bare mark
-                    val icon = com.mochyy.mochymusic.utils.AppIcons.launchedFrom(intent)?.takeIf(com.mochyy.mochymusic.utils.AppIcons::splashShows)
-                    LaunchIntroState(plays, icon)
                 }
 
                 val topLevelScreens = remember {
@@ -888,39 +838,10 @@ class MainActivity : ComponentActivity() {
                 )
                 val swipeToSong by rememberPreference(SwipeToSongKey, false)
 
-                val setupCompleted by rememberPreference(com.mochyy.mochymusic.constants.SetupCompletedKey, false)
-                val modulePackPrompted by rememberPreference(com.mochyy.mochymusic.constants.ModulePackPromptedKey, false)
-                var forceShowSetup by remember { mutableStateOf(false) }
-                // seeded once per process since a restored backup can say setup is done on an install that never showed the wizard, kept as state so finishing the wizard dismisses it right away
-                var onboardedHere by remember { mutableStateOf(hasOnboardedOnThisInstall(context)) }
-                // with more than one profile, who's listening is asked before the intro plays
+                // Ask which profile to use only when multiple profiles are configured.
                 var choosingProfile by remember { mutableStateOf(com.mochyy.mochymusic.ui.screens.profiles.ProfileGate.needed(context)) }
                 val profileSheet = remember { com.mochyy.mochymusic.ui.screens.profiles.ProfileSheetController() }
                 val profileQuickPopup = remember { com.mochyy.mochymusic.ui.screens.profiles.ProfileQuickPopupController() }
-                // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
-                var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
-                var showModulePackPrompt by remember { mutableStateOf(false) }
-
-                // Existing users updating to BYOS without any modulepack installed are sent once to the modulepack picker
-                LaunchedEffect(setupCompleted, onboardedHere, modulePackPrompted) {
-                    if (!setupCompleted || !onboardedHere || modulePackPrompted) {
-                        showModulePackPrompt = false
-                        return@LaunchedEffect
-                    }
-                    if (essentialPacks.get().hasAnyPack()) {
-                        dataStore.updateData { prefs ->
-                            prefs.toMutablePreferences().apply {
-                                set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
-                            }
-                        }
-                        showModulePackPrompt = false
-                    } else {
-                        com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
-                        delay(120)
-                        showModulePackPrompt = true
-                    }
-                }
-
 
                 val chromeScrollCollapse = remember { com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState() }
                 val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
@@ -968,7 +889,6 @@ class MainActivity : ComponentActivity() {
                     LocalCropAlbumArt provides cropAlbumArt,
                     LocalGridItemSize provides gridItemSize,
                     LocalSwipeToSong provides swipeToSong,
-                    LocalLaunchIntro provides launchIntro,
                     com.mochyy.mochymusic.ui.component.LocalBlurQuality provides blurQuality,
                     com.mochyy.mochymusic.ui.screens.profiles.LocalProfileSheet provides profileSheet,
                     com.mochyy.mochymusic.ui.screens.profiles.LocalProfileQuickPopup provides profileQuickPopup,
@@ -993,48 +913,7 @@ class MainActivity : ComponentActivity() {
                             navController.navigate("developer_space?person=$personIndex")
                         },
                     )
-                    com.mochyy.mochymusic.ui.screens.donate.DonatePromptScheduler(
-                        enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup && !showModulePackPrompt,
-                    )
-                        SetupWizardContainer(
-                            isVisible = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt,
-                            modulePackOnly = showModulePackPrompt && setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup,
-                            onModulePackDone = {
-                                showModulePackPrompt = false
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    dataStore.updateData { prefs ->
-                                        prefs.toMutablePreferences().apply {
-                                            set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
-                                        }
-                                    }
-                                }
-                            },
-                            onSetupCompleted = { username, uri ->
-                                markOnboardedOnThisInstall(context)
-                                onboardedHere = true
-                                finishingSetup = false
-                                showModulePackPrompt = false
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    val savedUriStr = uri?.let { com.mochyy.mochymusic.ui.screens.profile.ProfileStore.copyPhoto(context, it) }.orEmpty()
-
-                                    dataStore.updateData { prefs ->
-                                        prefs.toMutablePreferences().apply {
-                                            set(com.mochyy.mochymusic.constants.SetupCompletedKey, true)
-                                            set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
-                                            // finishing after a restore hands back the restored name, which a blank one must not wipe
-                                            if (username.isNotBlank()) {
-                                                set(com.mochyy.mochymusic.constants.UsernameKey, username)
-                                            }
-                                            if (savedUriStr.isNotEmpty()) {
-                                                set(com.mochyy.mochymusic.constants.ProfilePicUriKey, savedUriStr)
-                                            }
-                                        }
-                                    }
-                                }
-                                forceShowSetup = false
-                            }
-                        ) {
-                            Scaffold(
+                        Scaffold(
                             snackbarHost = { SnackbarHost(snackbarHostState) },
                             topBar = {
                                 // read the current route only inside the top bar so route changes skip the root scaffold
@@ -1481,8 +1360,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    }
-
                     // kept in its own scope so crossing progress 0.2 mid-spring never recomposes the root scaffold
                     com.mochyy.mochymusic.ui.utils.OwnScope {
                         val playerOpen by remember { derivedStateOf { playerBottomSheetState.progress > 0.2f } }
@@ -1518,8 +1395,6 @@ class MainActivity : ComponentActivity() {
 
                     HomeUpdatePrompt(navController = navController)
 
-                    // monochrome's ask for support, once on a day it played fifteen songs, never over the open player
-                    com.mochyy.mochymusic.ui.screens.settings.modules.MonochromeSupportPrompt(playerOpen = { playerBottomSheetState.progress > 0.2f })
 
                     // holding the id card on the Mochy page opens this, the card flies into it
                     com.mochyy.mochymusic.ui.screens.profiles.ProfileSheetHost(profileSheet)
@@ -1553,18 +1428,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    com.mochyy.mochymusic.ui.utils.OwnScope {
-                        LaunchIntroOverlay(
-                            state = launchIntro,
-                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
-                            hold = choosingProfile,
-                        )
-                    }
-
-                    com.mochyy.mochymusic.ui.launch.KeepLookStartupArmed()
-                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile)
-
-                    // over the intro's mark, which holds still until someone's picked and then flies as usual
                     if (choosingProfile) {
                         com.mochyy.mochymusic.ui.screens.profiles.WhosListening(onDone = { choosingProfile = false })
                     }

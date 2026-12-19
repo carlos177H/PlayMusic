@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playmusic_upstream_credit">Basada en Mochy Music de realidkroo</string>
+    <string name="playmusic_opentune_import">Importar listas de OpenTune</string>
+    <string name="playmusic_opentune_import_detail">Selecciona un archivo .backup para añadir sus listas a tu biblioteca.</string>
+    <string name="playmusic_opentune_import_done">%1$d listas añadidas con %2$d pistas. %3$d listas ya importadas y %4$d pistas no compatibles omitidas.</string>
+    <string name="playmusic_opentune_import_failed">No se pudieron cargar las listas del respaldo de OpenTune.</string>
+    <string name="playmusic_download_files">Descargar música y videos</string>
+    <string name="playmusic_download_query">Canción, video o enlace de YouTube</string>
+    <string name="playmusic_download_audio">Audio</string>
+    <string name="playmusic_download_video">Video</string>
+    <string name="playmusic_download_action">Descargar archivo</string>
+    <string name="playmusic_download_offline">Descargar para escuchar sin conexión</string>
+    <string name="playmusic_saved_to_gallery">Video guardado en Películas/PlayMusic.</string>
+    <string name="playmusic_saved_to_music">Audio guardado en Música/PlayMusic.</string>
+    <string name="playmusic_publish_failed">El archivo está en PlayMusic. Usa Guardar copia para elegir una carpeta.</string>
+    <string name="playmusic_download_play">Reproducir</string>
+    <string name="playmusic_download_share">Compartir</string>
+    <string name="playmusic_saved_files">Archivos guardados</string>
+    <string name="playmusic_download_search_error">No se pudo buscar. Revisa tu fuente de música o el enlace de YouTube.</string>
+    <string name="playmusic_download_no_results">No se encontraron canciones ni videos.</string>
+    <string name="playmusic_download_no_video">Esta fuente no ofrece calidades MP4 compatibles.</string>
+    <string name="playmusic_download_error">No se pudo guardar un archivo reproducible.</string>
+    <string name="playmusic_download_done">Archivo guardado.</string>
+    <string name="playmusic_quality_low">Baja</string>
+    <string name="playmusic_quality_medium">Media</string>
+    <string name="playmusic_quality_high">Alta</string>
+    <string name="playmusic_quick_settings">Ajustes rápidos</string>
+    <string name="playmusic_all_settings">Todos los ajustes</string>
+    <string name="playmusic_offline">Modo sin conexión</string>
+    <string name="playmusic_smart_download">Descarga inteligente</string>
+    <string name="playmusic_smart_download_detail">Con Wi-Fi, descarga las canciones que reproduzcas o abras desde la búsqueda al menos tres veces en 14 días.</string>
+    <string name="playmusic_saved_track">Descargada</string>
+    <string name="playmusic_original_format">Formato original</string>
+    <string name="playmusic_file_preparing">Preparando descarga</string>
+    <string name="playmusic_file_downloading_audio">Descargando audio</string>
+    <string name="playmusic_file_downloading_video">Descargando video</string>
+    <string name="playmusic_file_encoding_mp3">Convirtiendo a MP3</string>
+    <string name="playmusic_file_combining">Uniendo audio y video</string>
+    <string name="playmusic_file_saving">Guardando archivo</string>
+    <string name="playmusic_export_file">Guardar copia</string>
+    <string name="playmusic_export_file_done">Copia guardada.</string>
+    <string name="playmusic_export_file_failed">No se pudo guardar una copia en esa ubicación.</string>
+</resources>

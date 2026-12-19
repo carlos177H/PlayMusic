@@ -56,12 +56,16 @@ object ApkVerifier {
     }
 
     /** True only for HTTPS URLs pointing at Mochy's official GitHub release hosts. */
-    fun isAllowedUpdateUrl(url: String, allowNightlyLink: Boolean = false): Boolean {
+    fun isAllowedUpdateUrl(url: String, allowNightlyLink: Boolean = false): Boolean =
+        isAllowedUpdateUrlForRepository(url, playMusicUpdateRepository, allowNightlyLink)
+
+    internal fun isAllowedUpdateUrlForRepository(url: String, repository: String, allowNightlyLink: Boolean = false): Boolean {
+        if (repository.isBlank()) return false
         val parsed = url.trim().toHttpUrlOrNull() ?: return false
         if (!parsed.isHttps) return false
         if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return false
         val host = parsed.host.lowercase().trimEnd('.')
-        val repoPrefix = "/$GithubOwner/$GithubRepo/".lowercase()
+        val repoPrefix = "/$repository/".lowercase()
         if (host == "github.com") {
             return parsed.encodedPath.lowercase().startsWith("${repoPrefix}releases/")
         }

@@ -1,5 +1,7 @@
 A Material 3 YouTube Music client for Android
 
+PlayMusic continues the open-source work of Mochy Music by realidkroo (https://github.com/realidkroo/Mochy-Music).
+
 <br><b>Features:</b>
 
 - Play songs from YT/YT Music without ads

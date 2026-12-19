@@ -8,6 +8,9 @@ import coil3.request.ImageRequest
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.datastore.preferences.core.edit
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.media3.database.DatabaseProvider
@@ -35,11 +38,13 @@ import java.net.InetAddress
 import java.net.Inet4Address
 import java.net.Inet6Address
 import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.db.Converters
 import com.mochyy.mochymusic.db.entities.FormatEntity
 import com.mochyy.mochymusic.db.entities.LyricsEntity
 import com.mochyy.mochymusic.db.entities.SongEntity
 import com.mochyy.mochymusic.lyrics.LyricsHelper
 import com.mochyy.mochymusic.models.TransferBatch
+import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.TransferItem
 import com.mochyy.mochymusic.models.TransferState
 import com.mochyy.mochymusic.models.toMediaMetadata
@@ -65,6 +70,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -72,8 +78,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.channels.awaitClose
 import okhttp3.OkHttpClient
 import java.time.LocalDateTime
+import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -90,6 +98,8 @@ constructor(
 ) {
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val appContext = context.applicationContext
+    private val smartRequestLock = Mutex()
+    private val requestedSmartTracks = mutableSetOf<String>()
     private val downloadQuality by enumPreference(context, DownloadQualityKey, DownloadQuality.HIGH)
     private val ipVersion by enumPreference(context, IpVersionKey, IpVersion.AUTO)
     /** Each song's stream url and when it stops working (ms since 1970); read on the download threads. */
@@ -366,6 +376,7 @@ constructor(
 
         scope.launch { followBatches() }
         scope.launch { followAutoDownloads(context) }
+        scope.launch { followSmartDownloads() }
 
         // offline mode holds downloads where they are rather than failing them and they carry on when it's turned off, only then since resuming whenever offline reads off would undo downloads paused for another reason
         scope.launch {
@@ -572,6 +583,99 @@ constructor(
             runCatching {
                 androidx.media3.exoplayer.offline.DownloadService.sendAddDownload(context, ExoDownloadService::class.java, request, false)
             }.onFailure { downloadManager.addDownload(request) }
+        }
+    }
+
+    fun queueSong(metadata: MediaMetadata) {
+        if (metadata.localUri != null || metadata.id.startsWith("LOCAL_") || OfflineMode.isOn) return
+        scope.launch {
+            database.withTransaction { insert(metadata) }
+            startAutoDownload(appContext, metadata.id)
+        }
+    }
+
+    fun recordSmartSearch(metadata: MediaMetadata) {
+        val id = youtubeIdOrNull(metadata.id) ?: return
+        scope.launch {
+            var eligible = false
+            appContext.dataStore.edit { prefs ->
+                if (prefs[SmartDownloadsKey] != true ||
+                    prefs[com.mochyy.mochymusic.constants.PauseSearchHistoryKey] == true
+                ) return@edit
+                val now = System.currentTimeMillis()
+                val cutoff = now - 14L * 24 * 60 * 60 * 1000
+                val stored = runCatching { JSONObject(prefs[SmartSearchCountsKey].orEmpty()) }.getOrElse { JSONObject() }
+                val previous = stored.optJSONObject(id)
+                val count = if (previous != null && previous.optLong("since") >= cutoff) previous.optInt("count") else 0
+                val recent = JSONObject()
+                stored.keys().asSequence().filter { it != id }
+                    .mapNotNull { key -> stored.optJSONObject(key)?.let { key to it } }
+                    .filter { (_, item) -> item.optLong("last") >= cutoff }
+                    .sortedByDescending { (_, item) -> item.optLong("last") }.take(199)
+                    .forEach { (key, item) -> recent.put(key, item) }
+                recent.put(id, JSONObject()
+                    .put("count", (count + 1).coerceAtMost(3))
+                    .put("since", if (count == 0) now else previous?.optLong("since") ?: now)
+                    .put("last", now))
+                prefs[SmartSearchCountsKey] = recent.toString()
+                eligible = count >= 2
+            }
+            if (eligible) {
+                database.withTransaction { insert(metadata) }
+                queueSmartTrack(id)
+            }
+        }
+    }
+
+    private suspend fun followSmartDownloads() {
+        val enabledOnWifi = combine(
+            appContext.dataStore.data.map { it[SmartDownloadsKey] == true && it[OfflineModeKey] != true }.distinctUntilChanged(),
+            smartWifiStatus(),
+        ) { enabled, wifi -> enabled && wifi }.distinctUntilChanged()
+        enabledOnWifi.collectLatest { enabled ->
+            if (!enabled) return@collectLatest
+            val stored = appContext.dataStore.data.first()[SmartSearchCountsKey]
+            val searches = runCatching { JSONObject(stored.orEmpty()) }.getOrElse { JSONObject() }
+            val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+            searches.keys().asSequence().filter { key ->
+                searches.optJSONObject(key)?.let { it.optInt("count") >= 3 && it.optLong("since") >= cutoff } == true
+            }.take(12).forEach { queueSmartTrack(it) }
+            val since = Converters().dateToTimestamp(LocalDateTime.now().minusDays(14)) ?: return@collectLatest
+            database.smartDownloadPlayIds(since).collect { ids ->
+                ids.forEach { id -> queueSmartTrack(id) }
+            }
+        }
+    }
+
+    private fun smartWifiStatus() = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                trySend(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+            }
+
+            override fun onLost(network: Network) {
+                trySend(false)
+            }
+        }
+        connectivityManager.registerDefaultNetworkCallback(callback)
+        val active = connectivityManager.activeNetwork
+        val capabilities = active?.let(connectivityManager::getNetworkCapabilities)
+        trySend(capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+        awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
+
+    private fun canSmartDownload(): Boolean {
+        if (OfflineMode.isOn || connectivityManager.isActiveNetworkMetered) return false
+        val network = connectivityManager.activeNetwork ?: return false
+        return connectivityManager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
+
+    private suspend fun queueSmartTrack(id: String) = smartRequestLock.withLock {
+        if (!canSmartDownload() || appContext.dataStore.data.first()[SmartDownloadsKey] != true) return@withLock
+        if (youtubeIdOrNull(id) != null && requestedSmartTracks.add(id)) {
+            startAutoDownload(appContext, id)
         }
     }
 

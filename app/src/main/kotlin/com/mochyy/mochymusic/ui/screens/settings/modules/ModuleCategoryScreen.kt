@@ -89,7 +89,6 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
     val findMore = {
         overlay.showFindModulesSheet(
             viewModel = viewModel,
-            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
         ) { id -> navController.navigate(moduleRoute(id)) }
     }
     // an integration opens on its manage page, everything else on its module page

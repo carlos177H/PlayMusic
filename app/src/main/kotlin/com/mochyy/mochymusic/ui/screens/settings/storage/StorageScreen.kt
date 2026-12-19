@@ -99,6 +99,11 @@ fun StorageScreen(navController: NavController, viewModel: StorageViewModel = hi
         PlaceButtons(viewModel, downloadCount = downloads?.size ?: 0)
 
         Spacer(Modifier.height(26.dp))
+        StorageActionButton(
+            label = stringResource(R.string.playmusic_download_files),
+            onClick = { navController.navigate(MediaDownloadsRoute) },
+        )
+        Spacer(Modifier.height(20.dp))
         TransferSection()
     }
 }

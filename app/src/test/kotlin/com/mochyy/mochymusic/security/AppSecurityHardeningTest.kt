@@ -172,19 +172,23 @@ class AppSecurityHardeningTest {
 
     @Test
     fun apkVerifierUrlAllowlistAndSafeFilename() {
-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://github.com/realidkroo/Mochy-Music/releases/download/v8.4.0/mochy.apk"))
-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/mochy.apk"))
-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://release-assets.githubusercontent.com/abc/mochy.apk"))
+        fun allowed(url: String, allowNightlyLink: Boolean = false) =
+            ApkVerifier.isAllowedUpdateUrlForRepository(url, "JCGA/PlayMusic", allowNightlyLink)
+        assertFalse(allowed("https://github.com/realidkroo/Mochy-Music/releases/download/v10.3.2/mochy.apk"))
+        assertFalse(ApkVerifier.isAllowedUpdateUrlForRepository("https://github.com/JCGA/PlayMusic/releases/download/v11/playmusic.apk", ""))
+        assertTrue(allowed("https://github.com/JCGA/PlayMusic/releases/download/v8.4.0/mochy.apk"))
+        assertTrue(allowed("https://objects.githubusercontent.com/github-production-release-asset/mochy.apk"))
+        assertTrue(allowed("https://release-assets.githubusercontent.com/abc/mochy.apk"))
 
-        assertFalse(ApkVerifier.isAllowedUpdateUrl("http://github.com/realidkroo/Mochy-Music/releases/download/v8.4.0/mochy.apk"))
-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://github.com/attacker/Mochy-Music/releases/download/v9.0/evil.apk"))
-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://evil.example/mochy.apk"))
-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://user:pass@github.com/realidkroo/Mochy-Music/releases/download/v1/a.apk"))
-        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/app.zip"))
-        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/app.zip", allowNightlyLink = true))
+        assertFalse(allowed("http://github.com/JCGA/PlayMusic/releases/download/v8.4.0/mochy.apk"))
+        assertFalse(allowed("https://github.com/attacker/Mochy-Music/releases/download/v9.0/evil.apk"))
+        assertFalse(allowed("https://evil.example/mochy.apk"))
+        assertFalse(allowed("https://user:pass@github.com/JCGA/PlayMusic/releases/download/v1/a.apk"))
+        assertFalse(allowed("https://nightly.link/JCGA/PlayMusic/workflows/nightly.yml/main/app.zip"))
+        assertTrue(allowed("https://nightly.link/JCGA/PlayMusic/workflows/nightly.yml/main/app.zip", allowNightlyLink = true))
 
-        assertTrue(ApkVerifier.isSafeExternalWebUrl("https://github.com/realidkroo/Mochy-Music/releases"))
-        assertFalse(ApkVerifier.isSafeExternalWebUrl("http://github.com/realidkroo/Mochy-Music/releases"))
+        assertTrue(ApkVerifier.isSafeExternalWebUrl("https://github.com/JCGA/PlayMusic/releases"))
+        assertFalse(ApkVerifier.isSafeExternalWebUrl("http://github.com/JCGA/PlayMusic/releases"))
         assertFalse(ApkVerifier.isSafeExternalWebUrl("javascript:alert(1)"))
         assertFalse(ApkVerifier.isSafeExternalWebUrl("intent://evil/#Intent;end"))
         assertFalse(ApkVerifier.isSafeExternalWebUrl("file:///etc/hosts"))

@@ -35,6 +35,9 @@ private val ZipTypes = arrayOf("application/zip", "application/x-zip-compressed"
 internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
     val export by viewModel.export.collectAsState()
     val import by viewModel.import.collectAsState()
+    val openTuneImport by viewModel.openTuneImport.collectAsState()
+    val openTuneSummary by viewModel.openTuneSummary.collectAsState()
+    val transferBusy = export is TransferStep.Working || import is TransferStep.Working || openTuneImport is TransferStep.Working
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
     var checkError by remember { mutableStateOf<String?>(null) }
@@ -42,6 +45,9 @@ internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
 
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) viewModel.exportTo(uri)
+    }
+    val openTunePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importOpenTunePlaylists(uri)
     }
     // local songs come back through the phone's music library, a no still imports everything else
     val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -84,7 +90,7 @@ internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
                 is TransferStep.Failed -> step.message
                 TransferStep.Idle -> null
             },
-            enabled = export !is TransferStep.Working && import !is TransferStep.Working,
+            enabled = !transferBusy,
             onClick = { exportPicker.launch(viewModel.exportFileName()) },
         )
         StorageActionButton(
@@ -97,13 +103,24 @@ internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
                 TransferStep.Idle -> checkError
             },
             danger = true,
-            enabled = export !is TransferStep.Working && import !is TransferStep.Working && import !is TransferStep.Done,
+            enabled = !transferBusy && import !is TransferStep.Done,
             onClick = {
                 menuState.showConfirm(title = importTitle, message = importMessage, action = importAction) {
                     viewModel.clearImport()
                     importPicker.launch(ZipTypes)
                 }
             },
+        )
+        StorageActionButton(
+            label = stringResource(R.string.playmusic_opentune_import),
+            detail = when (val step = openTuneImport) {
+                is TransferStep.Working -> stringResource(R.string.storage_transfer_importing)
+                is TransferStep.Failed -> step.message
+                TransferStep.Done -> openTuneSummary
+                TransferStep.Idle -> stringResource(R.string.playmusic_opentune_import_detail)
+            },
+            enabled = !transferBusy,
+            onClick = { openTunePicker.launch(arrayOf("*/*")) },
         )
     }
 }

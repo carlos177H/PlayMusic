@@ -1159,15 +1159,21 @@ private fun PlayerSheet(
                     studioAnchors = if (playerStyle.hasFullEditor) studioAnchors else null,
                     studioPieces = if (playerStyle.hasFullEditor) studioPieces else null,
                     transport = { transportModifier ->
-                        if (isFlagship) {
-                            FlagshipTransportRow(
-                                layout = transportLayout,
-                                queueOpen = showQueueState.value,
-                                onQueue = { if (showQueueState.value) transition.close() else transition.open(PlayerPage.QUEUE) },
-                                modifier = transportModifier,
-                            )
-                        } else {
-                            PlayerTransportRow(modifier = transportModifier, flagshipGlyph = isTurntable)
+                        Column(transportModifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (isFlagship) {
+                                FlagshipTransportRow(
+                                    layout = transportLayout,
+                                    queueOpen = showQueueState.value,
+                                    onQueue = { if (showQueueState.value) transition.close() else transition.open(PlayerPage.QUEUE) },
+                                )
+                            } else {
+                                PlayerTransportRow(modifier = Modifier, flagshipGlyph = isTurntable)
+                            }
+                            if (!studioEngaged && state.isExpanded && transition.page == PlayerPage.NONE) {
+                                QuickTrackActions(
+                                    onAddToPlaylist = { showAddToPlaylist = true },
+                                )
+                            }
                         }
                     },
                     compactTransport = { transportModifier ->
@@ -1693,6 +1699,12 @@ private fun PlayerSheet(
                     }
                 } else {
                     PlayerTransportRow(modifier = transportModifier, flagshipGlyph = isTurntable)
+                }
+                if (!studioEngaged && state.isExpanded && transition.page == PlayerPage.NONE) {
+                    QuickTrackActions(
+                        onAddToPlaylist = { showAddToPlaylist = true },
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+                    )
                 }
             }
 

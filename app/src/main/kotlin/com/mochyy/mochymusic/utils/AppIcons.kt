@@ -57,7 +57,7 @@ class AppIcon private constructor(
     val color: AppIconColor? = null,
 ) {
     companion object {
-        val Default = AppIcon("Default", "IconDefault", AppIconFamily.Mark, R.drawable.ic_launcher_mark, R.color.ic_launcher_background, R.string.app_icon_default)
+        val Default = AppIcon("Default", "IconDefault", AppIconFamily.Mark, R.drawable.ic_playmusic, R.color.ic_launcher_background, R.string.app_icon_default)
 
         // the ready-made ones, each family's in the order its row shows them
         val presets: List<AppIcon> = listOf(
@@ -117,9 +117,9 @@ object AppIcons {
 
     // the next launch's splash: the launcher icon for an anime one to bounce out of, the bare mark for the rest
     fun syncSplash(activity: Activity, icon: AppIcon = current(activity)) {
+        if (icon.family == AppIconFamily.Anime) apply(activity, AppIcon.Default)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val theme = if (icon.family == AppIconFamily.Anime) R.style.Theme_App_Starting_Icon else R.style.Theme_App_Starting
-        runCatching { activity.splashScreen.setSplashScreenTheme(theme) }
+        runCatching { activity.splashScreen.setSplashScreenTheme(R.style.Theme_App_Starting) }
     }
 
     /** switches the launcher to [icon]; the launcher redraws it on its own time, a few seconds on some phones */

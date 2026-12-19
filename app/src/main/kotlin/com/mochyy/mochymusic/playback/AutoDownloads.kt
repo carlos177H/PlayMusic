@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mochyy.mochymusic.constants.AutoDownloadPlaylistsKey
 import com.mochyy.mochymusic.db.Converters
 import com.mochyy.mochymusic.db.MusicDatabase
@@ -16,6 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.LocalDateTime
+
+val SmartDownloadsKey = booleanPreferencesKey("smartDownloads")
+internal val SmartSearchCountsKey = stringPreferencesKey("smartDownloadSearchCounts")
 
 // playlists, and liked songs, whose new songs download by themselves; each keeps where it started counting, so the songs already there aren't fetched
 object AutoDownloads {

@@ -124,7 +124,7 @@ internal fun IconsSection() {
         ) {
             val art = rememberIconArt()
             Column {
-                AppIconFamily.entries.forEach { family ->
+                AppIconFamily.entries.filterNot { it == AppIconFamily.Anime }.forEach { family ->
                     FamilyIcons(
                         family = family,
                         picked = picked,

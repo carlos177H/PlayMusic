@@ -281,6 +281,7 @@ fun YouTubeSongMenu(
         item {
             Material3MenuGroup(
                 items = listOfNotNull(
+                    downloadFileMenuItem(song.id, song.title, song.isVideoSong, navController, onDismiss),
                     Material3MenuItemData(
                         title = { Text(text = stringResource(R.string.add_to_an_playlist)) },
                         icon = {

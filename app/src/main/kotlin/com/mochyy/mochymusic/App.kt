@@ -1,5 +1,6 @@
 // App.kt
 
+// Application originally developed for Mochy Music by realidkroo.
 package com.mochyy.mochymusic
 
 import android.app.Application

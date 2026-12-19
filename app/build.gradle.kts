@@ -1,3 +1,4 @@
+// PlayMusic's Android build is derived from Mochy Music (github.com/realidkroo/Mochy-Music).
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
@@ -34,6 +35,11 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.mochy.mochymusic"
         minSdk = 24
         targetSdk = 37
+        val updateRepository = providers.gradleProperty("playMusicUpdateRepository").orElse("carlos177H/PlayMusic").get()
+        require(updateRepository.isEmpty() ||
+            (Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+").matches(updateRepository) &&
+                !updateRepository.equals("realidkroo/Mochy-Music", ignoreCase = true)))
+        buildConfigField("String", "PLAYMUSIC_UPDATE_REPOSITORY", "\"$updateRepository\"")
         versionCode = 84
         versionName = "10.3.1 build#1324"
 
@@ -466,6 +472,7 @@ dependencies {
     implementation(libs.media3.dash)
     implementation(libs.media3.ui)
     implementation(libs.media3.okhttp)
+    implementation("de.sciss:jump3r:1.0.5")
     // ffmpeg decodes alac (and flac, opus...) on phones that have no decoder of their own for it
     implementation(libs.media3.ffmpeg)
     // song share videos: decode the background, mix in the song, encode the mp4

@@ -1,3 +1,17 @@
+# PlayMusic
+
+PlayMusic is based on [Mochy Music by realidkroo](https://github.com/realidkroo/Mochy-Music).
+
+PlayMusic es la versión mantenida por JCGA. Incluye descargas para escuchar sin conexión y exportación de archivos de audio y video. El código se distribuye bajo la [licencia GPL-3.0](LICENSE). Los créditos y avisos de terceros están en [NOTICE](NOTICE) y en la documentación original de abajo.
+
+### Publicaciones de PlayMusic
+
+PlayMusic consulta las versiones publicadas en [GitHub Releases](https://github.com/carlos177H/PlayMusic/releases). Cada actualización requiere adjuntar el APK a una versión publicada. Para actualizar una instalación existente y conservar sus datos, el APK debe tener el mismo identificador y firma, y un código de versión mayor. Una compilación con `-PplayMusicUpdateRepository=` desactiva la consulta de actualizaciones.
+
+## Documentación original de Mochy Music
+
+Los enlaces de descarga de esta sección corresponden a Mochy Music.
+
 <img width="1799" height="927" alt="Frame 420" src="https://github.com/user-attachments/assets/27c15815-ac02-4785-99b8-9dc9d7ffd4a2" />
 
 <div align="center">
@@ -243,6 +257,8 @@ Forks are welcome, that's what open source is for! Just two asks:
 ---
 
 ## These incredible project helped mochy a lot! check them out too :3
+
+- [Mochy Music](https://github.com/realidkroo/Mochy-Music) is the upstream Android player from which PlayMusic was forked.
 
 - **ViviMusic** by [vivizzz007Z](https://github.com/vivizzz007Z) )[Their repo](https://github.com/vivizzz007/vivi-music)) -- For the base app. This app is a fork from this project.
 - **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy) ([Repository](https://github.com/mostafaalagamy/Metrolist)) -- For the base framework.
