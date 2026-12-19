@@ -19,17 +19,21 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.OfflineModeKey
+import com.mochyy.mochymusic.core.updater.UpdateState
 import com.mochyy.mochymusic.playback.SmartDownloadsKey
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.screens.settings.storage.MediaDownloadsRoute
 import com.mochyy.mochymusic.ui.screens.settings.storage.StorageRoute
 import com.mochyy.mochymusic.ui.screens.settings.storage.StorageActionButton
+import com.mochyy.mochymusic.ui.screens.update.showUpdateSheet
 import com.mochyy.mochymusic.utils.rememberPreference
 
 @Composable
 internal fun QuickSettingsScreen(navController: NavController) {
     val (offline, setOffline) = rememberPreference(OfflineModeKey, false)
     val (smart, setSmart) = rememberPreference(SmartDownloadsKey, false)
+    val updateSheet = LocalZoomOutOverlayState.current
     SubSettingsScaffold(
         title = stringResource(R.string.playmusic_quick_settings),
         onBack = { navController.navigateUp() },
@@ -49,6 +53,10 @@ internal fun QuickSettingsScreen(navController: NavController) {
             StorageActionButton(
                 label = stringResource(R.string.storage),
                 onClick = { navController.navigate(StorageRoute) },
+            )
+            StorageActionButton(
+                label = stringResource(R.string.update_check_for_update),
+                onClick = { updateSheet.showUpdateSheet(UpdateState.Checking, forceInitialCheck = true) },
             )
             StorageActionButton(
                 label = stringResource(R.string.playmusic_all_settings),

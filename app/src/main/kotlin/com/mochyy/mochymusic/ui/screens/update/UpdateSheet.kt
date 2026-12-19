@@ -131,10 +131,14 @@ private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateS
     )
 
 /** shows the app version sheet as a PopupSheet, see docs/popup-sheet.skill.md */
-fun PopupSheetState.showUpdateSheet(updateState: UpdateState, onOpenDevSpace: (Int) -> Unit = {}) {
+fun PopupSheetState.showUpdateSheet(
+    updateState: UpdateState,
+    forceInitialCheck: Boolean = false,
+    onOpenDevSpace: (Int) -> Unit = {},
+) {
     val popup = this
     show(buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
-        UpdateSheetContent(initialState = updateState, popup = popup, onOpenDevSpace = onOpenDevSpace)
+        UpdateSheetContent(updateState, forceInitialCheck, popup, onOpenDevSpace)
     }
 }
 
@@ -178,6 +182,7 @@ internal fun shortVersion(version: String): String = version.substringBefore(' '
 @Composable
 private fun ColumnScope.UpdateSheetContent(
     initialState: UpdateState,
+    forceInitialCheck: Boolean,
     popup: PopupSheetState,
     onOpenDevSpace: (Int) -> Unit,
 ) {
@@ -195,8 +200,12 @@ private fun ColumnScope.UpdateSheetContent(
         getLatestRelease(UpdateChannel.Release).onSuccess { latestRelease = it }
         getPreviousRelease(channel).onSuccess { previous = it }
     }
-    // the shared copy answers instantly when the app already checked on launch, and again after a channel switch
-    LaunchedEffect(channel) { refresh(force = false) }
+    var needsFreshCheck by remember { mutableStateOf(forceInitialCheck) }
+    LaunchedEffect(channel) {
+        val force = needsFreshCheck
+        needsFreshCheck = false
+        refresh(force)
+    }
     val checkAgain: () -> Unit = {
         if (state !is UpdateState.Checking) {
             state = UpdateState.Checking
@@ -210,12 +219,13 @@ private fun ColumnScope.UpdateSheetContent(
     }
 
     val installed = shortVersion(BuildConfig.VERSION_NAME)
+    val appName = stringResource(R.string.app_name)
     // the page starts under the sheet's handle now, so the ring and the first row sit that much lower
     val room = sheetHandleRoom()
     Box(Modifier.fillMaxWidth()) {
         // centred just inside the sheet's top-right corner so its edge cuts the ring off, no size of its own so it never pushes content around
         VersionRing(
-            text = "MOCHY $installed",
+            text = "${appName.uppercase()} $installed",
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .layout { measurable, constraints ->
@@ -244,7 +254,7 @@ private fun ColumnScope.UpdateSheetContent(
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Mochy", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Text(appName, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     installed,
@@ -316,11 +326,6 @@ private fun ColumnScope.UpdateSheetContent(
                     icon = R.drawable.info,
                     label = stringResource(R.string.about_app),
                     onClick = { popup.showAboutSheet(onOpenDevSpace = onOpenDevSpace) },
-                )
-                ActionRow(
-                    icon = R.drawable.favorite,
-                    label = stringResource(R.string.update_help_us),
-                    onClick = { popup.showSupportSheet() },
                 )
             }
             Spacer(Modifier.height(6.dp))
